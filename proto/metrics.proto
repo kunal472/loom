@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package loom.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// LoomIngestion is the service for pushing real-time metrics.
+// Following `proto-rust` skill: Bidirectional streaming prioritized for high-volume data.
+service LoomIngestion {
+  rpc PushMetrics(stream MetricBatch) returns (MetricResponse) {}
+}
+
+// MetricBatch groups metrics from a single host for efficiency.
+message MetricBatch {
+  string host_id = 1;         // Unique identifier for the agent host.
+  google.protobuf.Timestamp timestamp = 2; // Time of collection.
+  repeated SystemMetric metrics = 3;       // List of captured metrics.
+}
+
+// SystemMetric is a polymorphic container for different metric types.
+message SystemMetric {
+  oneof data {
+    CpuMetric cpu = 1;
+    MemoryMetric memory = 2;
+    DiskMetric disk = 3;
+    NetworkMetric network = 4;
+  }
+}
+
+// CpuMetric captures per-core usage.
+message CpuMetric {
+  repeated CpuCore cores = 1;
+}
+
+message CpuCore {
+  uint32 id = 1;
+  float usage_percent = 2;
+}
+
+// MemoryMetric captures bytes used/total.
+message MemoryMetric {
+  uint64 total_bytes = 1;
+  uint64 used_bytes = 2;
+  uint64 available_bytes = 3;
+}
+
+// DiskMetric captures usage per partition.
+message DiskMetric {
+  repeated DiskUsage partitions = 1;
+}
+
+message DiskUsage {
+  string device = 1;
+  string mount_point = 2;
+  uint64 total_bytes = 3;
+  uint64 used_bytes = 4;
+}
+
+// NetworkMetric captures throughput per interface.
+message NetworkMetric {
+  repeated NetworkInterface interfaces = 1;
+}
+
+message NetworkInterface {
+  string name = 1;
+  uint64 rx_bytes = 2; // Incoming
+  uint64 tx_bytes = 3; // Outgoing
+}
+
+// MetricResponse is a simple acknowledgment.
+message MetricResponse {
+  enum Status {
+    STATUS_UNSPECIFIED = 0; // Following `proto-architect` skill: 0-value must be UNSPECIFIED.
+    OK = 1;
+    FAILED = 2;
+  }
+  Status status = 1;
+  string message = 2;
+}
